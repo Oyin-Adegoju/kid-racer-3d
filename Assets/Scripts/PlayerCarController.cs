@@ -4,20 +4,31 @@ using UnityEngine.InputSystem;
 public class PlayerCarController : MonoBehaviour
 {
     [Header("Driving Settings")]
-    public float acceleration = 25f;
-    public float braking = 30f;
-    public float maxForwardSpeed = 35f;
-    public float maxReverseSpeed = 8f;
+    public float normalAcceleration = 8f;
+    public float carefulAcceleration = 4f;
+    public float reverseAcceleration = 6f;
+    public float braking = 35f;
+    public float coastDeceleration = 8f;
+
+    [Header("Speed Limits")]
+    public float maxForwardSpeed = 32f;
+    public float carefulForwardSpeed = 10f;
+    public float maxReverseSpeed = 7f;
+
+    [Header("Turning")]
     public float turnSpeed = 95f;
+    public float lowSpeedTurnMultiplier = 0.65f;
 
     [Header("Road Limits")]
     public float roadHalfWidth = 5.2f;
 
     [Header("Display Speed")]
-    public float maxDisplayedKmh = 220f;
+    public float maxDisplayedKmh = 210f;
 
     private Rigidbody rb;
     private float currentSpeed = 0f;
+
+    public bool CarefulModeActive { get; private set; }
 
     public float CurrentSpeed
     {
@@ -40,22 +51,29 @@ public class PlayerCarController : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (Keyboard.current == null)
+        if (Keyboard.current == null || rb == null)
         {
             return;
         }
 
-        float moveInput = GetMoveInput();
         float turnInput = GetTurnInput();
 
-        UpdateSpeed(moveInput);
+        UpdateCarefulMode();
+        UpdateSpeed();
         TurnCar(turnInput);
         MoveCar();
     }
 
-    float GetMoveInput()
+    void UpdateCarefulMode()
     {
-        bool acceleratePressed =
+        CarefulModeActive =
+            Keyboard.current.leftShiftKey.isPressed ||
+            Keyboard.current.rightShiftKey.isPressed;
+    }
+
+    void UpdateSpeed()
+    {
+        bool forwardPressed =
             Keyboard.current.wKey.isPressed ||
             Keyboard.current.upArrowKey.isPressed;
 
@@ -63,17 +81,49 @@ public class PlayerCarController : MonoBehaviour
             Keyboard.current.sKey.isPressed ||
             Keyboard.current.downArrowKey.isPressed;
 
-        if (acceleratePressed)
-        {
-            return 1f;
-        }
+        float targetSpeed = 0f;
+        float speedChangeRate = coastDeceleration;
 
         if (brakePressed)
         {
-            return -1f;
+            if (currentSpeed > 1f)
+            {
+                // If moving forward, S acts as a brake first.
+                targetSpeed = 0f;
+                speedChangeRate = braking;
+            }
+            else
+            {
+                // Once almost stopped, S becomes reverse.
+                targetSpeed = -maxReverseSpeed;
+                speedChangeRate = reverseAcceleration;
+            }
+        }
+        else if (forwardPressed)
+        {
+            if (CarefulModeActive)
+            {
+                targetSpeed = carefulForwardSpeed;
+                speedChangeRate = carefulAcceleration;
+            }
+            else
+            {
+                targetSpeed = maxForwardSpeed;
+                speedChangeRate = normalAcceleration;
+            }
+        }
+        else
+        {
+            // No throttle: car coasts down naturally.
+            targetSpeed = 0f;
+            speedChangeRate = coastDeceleration;
         }
 
-        return 0f;
+        currentSpeed = Mathf.MoveTowards(
+            currentSpeed,
+            targetSpeed,
+            speedChangeRate * Time.fixedDeltaTime
+        );
     }
 
     float GetTurnInput()
@@ -99,28 +149,6 @@ public class PlayerCarController : MonoBehaviour
         return 0f;
     }
 
-    void UpdateSpeed(float moveInput)
-    {
-        if (moveInput != 0f)
-        {
-            currentSpeed += moveInput * acceleration * Time.fixedDeltaTime;
-        }
-        else
-        {
-            currentSpeed = Mathf.MoveTowards(
-                currentSpeed,
-                0f,
-                braking * Time.fixedDeltaTime
-            );
-        }
-
-        currentSpeed = Mathf.Clamp(
-            currentSpeed,
-            -maxReverseSpeed,
-            maxForwardSpeed
-        );
-    }
-
     void TurnCar(float turnInput)
     {
         if (Mathf.Abs(currentSpeed) <= 0.1f)
@@ -128,9 +156,17 @@ public class PlayerCarController : MonoBehaviour
             return;
         }
 
+        float speedRatio = Mathf.Abs(currentSpeed) / maxForwardSpeed;
+        float turnStrength = Mathf.Lerp(
+            lowSpeedTurnMultiplier,
+            1f,
+            speedRatio
+        );
+
         float turnAmount =
             turnInput *
             turnSpeed *
+            turnStrength *
             Time.fixedDeltaTime *
             Mathf.Sign(currentSpeed);
 

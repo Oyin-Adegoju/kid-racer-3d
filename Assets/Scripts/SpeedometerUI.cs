@@ -9,12 +9,20 @@ public class SpeedometerUI : MonoBehaviour
     public TMP_Text warningText;
 
     [Header("Speed Rules")]
-    public float yellowSpeedKmh = 120f;
+    public float yellowSpeedKmh = 110f;
     public float speedingSpeedKmh = 170f;
-    public float slowSpeedKmh = 40f;
-    public float slowWarningDelay = 3f;
+    public float slowSpeedKmh = 70f;
+    public float minimumMovingSpeedKmh = 5f;
+
+    [Header("Warning Timing")]
+    public float slowWarningDelay = 2f;
+    public float slowExitGraceSeconds = 1f;
+    public float slowMessageHoldSeconds = 1.5f;
+    public float startWarningDelay = 3f;
 
     private float slowTimer = 0f;
+    private float outsideSlowTimer = 0f;
+    private float slowMessageHoldTimer = 0f;
 
     private Color safeColor;
     private Color warningColor;
@@ -67,25 +75,48 @@ public class SpeedometerUI : MonoBehaviour
             return;
         }
 
+        if (Time.timeSinceLevelLoad < startWarningDelay)
+        {
+            ClearSlowWarning();
+            warningText.text = "";
+            return;
+        }
+
         if (speed >= speedingSpeedKmh)
         {
-            slowTimer = 0f;
+            ClearSlowWarning();
             warningText.text = "SPEEDING!";
             warningText.color = dangerColor;
             return;
         }
 
-        if (Time.timeSinceLevelLoad > 5f && speed > 0f && speed < slowSpeedKmh)
+        bool isMoving = speed >= minimumMovingSpeedKmh;
+        bool isSlow = speed <= slowSpeedKmh;
+        bool isInSlowZone = isMoving && isSlow;
+
+        if (isInSlowZone)
         {
             slowTimer += Time.deltaTime;
+            outsideSlowTimer = 0f;
         }
         else
         {
-            slowTimer = 0f;
+            outsideSlowTimer += Time.deltaTime;
+
+            if (outsideSlowTimer >= slowExitGraceSeconds)
+            {
+                slowTimer = 0f;
+            }
         }
 
         if (slowTimer >= slowWarningDelay)
         {
+            slowMessageHoldTimer = slowMessageHoldSeconds;
+        }
+
+        if (slowMessageHoldTimer > 0f)
+        {
+            slowMessageHoldTimer -= Time.deltaTime;
             warningText.text = "Slow poke 😂";
             warningText.color = slowColor;
         }
@@ -93,5 +124,12 @@ public class SpeedometerUI : MonoBehaviour
         {
             warningText.text = "";
         }
+    }
+
+    void ClearSlowWarning()
+    {
+        slowTimer = 0f;
+        outsideSlowTimer = 0f;
+        slowMessageHoldTimer = 0f;
     }
 }
