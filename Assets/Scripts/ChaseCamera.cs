@@ -5,9 +5,12 @@ public class ChaseCamera : MonoBehaviour
     public Transform target;
 
     [Header("Camera Settings")]
-    public Vector3 offset = new Vector3(0f, 5f, -8f);
-    public float followSmoothness = 6f;
-    public float lookHeight = 1.2f;
+    public Vector3 offset = new Vector3(0f, 5f, -11f);
+    public float positionSmoothTime = 0.15f;
+    public float rotationSmoothSpeed = 8f;
+    public float lookHeight = 1.4f;
+
+    private Vector3 positionVelocity;
 
     void LateUpdate()
     {
@@ -16,15 +19,30 @@ public class ChaseCamera : MonoBehaviour
             return;
         }
 
-        Vector3 desiredPosition = target.position + target.TransformDirection(offset);
+        Vector3 desiredPosition = target.TransformPoint(offset);
 
-        transform.position = Vector3.Lerp(
+        transform.position = Vector3.SmoothDamp(
             transform.position,
             desiredPosition,
-            followSmoothness * Time.deltaTime
+            ref positionVelocity,
+            positionSmoothTime
         );
 
         Vector3 lookTarget = target.position + Vector3.up * lookHeight;
-        transform.LookAt(lookTarget);
+        Vector3 lookDirection = lookTarget - transform.position;
+
+        if (lookDirection.sqrMagnitude > 0.001f)
+        {
+            Quaternion desiredRotation = Quaternion.LookRotation(
+                lookDirection,
+                Vector3.up
+            );
+
+            transform.rotation = Quaternion.Slerp(
+                transform.rotation,
+                desiredRotation,
+                rotationSmoothSpeed * Time.deltaTime
+            );
+        }
     }
 }
