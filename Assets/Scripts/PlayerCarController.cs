@@ -20,7 +20,9 @@ public class PlayerCarController : MonoBehaviour
     public float lowSpeedTurnMultiplier = 0.65f;
 
     [Header("Road Limits")]
-    public float roadHalfWidth = 5.2f;
+    public float roadHalfWidth = 6f;
+    public float carHalfWidth = 1.4f;
+    public float roadEdgeMargin = 0.25f;
 
     [Header("Display Speed")]
     public float maxDisplayedKmh = 210f;
@@ -39,7 +41,8 @@ public class PlayerCarController : MonoBehaviour
     {
         get
         {
-            float speedPercent = Mathf.Abs(currentSpeed) / maxForwardSpeed;
+            float safeMaxSpeed = Mathf.Max(0.01f, maxForwardSpeed);
+            float speedPercent = Mathf.Abs(currentSpeed) / safeMaxSpeed;
             return speedPercent * maxDisplayedKmh;
         }
     }
@@ -88,13 +91,11 @@ public class PlayerCarController : MonoBehaviour
         {
             if (currentSpeed > 1f)
             {
-                // If moving forward, S acts as a brake first.
                 targetSpeed = 0f;
                 speedChangeRate = braking;
             }
             else
             {
-                // Once almost stopped, S becomes reverse.
                 targetSpeed = -maxReverseSpeed;
                 speedChangeRate = reverseAcceleration;
             }
@@ -114,7 +115,6 @@ public class PlayerCarController : MonoBehaviour
         }
         else
         {
-            // No throttle: car coasts down naturally.
             targetSpeed = 0f;
             speedChangeRate = coastDeceleration;
         }
@@ -156,7 +156,8 @@ public class PlayerCarController : MonoBehaviour
             return;
         }
 
-        float speedRatio = Mathf.Abs(currentSpeed) / maxForwardSpeed;
+        float speedRatio = Mathf.Abs(currentSpeed) / Mathf.Max(0.01f, maxForwardSpeed);
+
         float turnStrength = Mathf.Lerp(
             lowSpeedTurnMultiplier,
             1f,
@@ -179,10 +180,13 @@ public class PlayerCarController : MonoBehaviour
         Vector3 movement = transform.forward * currentSpeed * Time.fixedDeltaTime;
         Vector3 newPosition = rb.position + movement;
 
+        float allowedCenterX = roadHalfWidth - carHalfWidth - roadEdgeMargin;
+        allowedCenterX = Mathf.Max(0f, allowedCenterX);
+
         newPosition.x = Mathf.Clamp(
             newPosition.x,
-            -roadHalfWidth,
-            roadHalfWidth
+            -allowedCenterX,
+            allowedCenterX
         );
 
         rb.MovePosition(newPosition);
