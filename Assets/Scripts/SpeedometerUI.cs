@@ -117,7 +117,7 @@ public class SpeedometerUI : MonoBehaviour
         if (slowMessageHoldTimer > 0f)
         {
             slowMessageHoldTimer -= Time.deltaTime;
-            warningText.text = "Slow poke 😂";
+            warningText.text = "Slow poke !";
             warningText.color = slowColor;
         }
         else

@@ -145,7 +145,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 154dea30866f4974ea06883c8b5a620b, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.5
+      value: 1.09
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 154dea30866f4974ea06883c8b5a620b, type: 3}
       propertyPath: m_LocalPosition.z
@@ -343,9 +343,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChaseCamera
   target: {fileID: 1169332092}
-  offset: {x: 0, y: 5, z: -10}
-  followSmoothness: 6
-  lookHeight: 1.5
+  offset: {x: 0, y: 5, z: -11}
+  positionSmoothTime: 0.15
+  rotationSmoothSpeed: 8
+  lookHeight: 1.4
 --- !u!1 &414829154
 GameObject:
   m_ObjectHideFlags: 0
@@ -795,7 +796,7 @@ RectTransform:
   m_Children:
   - {fileID: 1303816250}
   - {fileID: 538714983}
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 1169332092}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
@@ -979,6 +980,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2088724680}
+  - {fileID: 872898667}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1169332093
@@ -1068,8 +1070,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 608, y: -266}
-  m_SizeDelta: {x: 250, y: 80}
+  m_AnchoredPosition: {x: 130, y: -55}
+  m_SizeDelta: {x: 260, y: 70}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1303816251
 CanvasRenderer:
@@ -1504,6 +1506,5 @@ SceneRoots:
   - {fileID: 2036181587}
   - {fileID: 414829158}
   - {fileID: 1169332092}
-  - {fileID: 872898667}
   - {fileID: 2059950340}
   - {fileID: 654118807}
