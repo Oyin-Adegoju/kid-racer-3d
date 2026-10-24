@@ -28,6 +28,8 @@ public class PlayerCarController : MonoBehaviour
     public float maxDisplayedKmh = 210f;
 
     private Rigidbody rb;
+    private BoxCollider bodyCollider;
+    private Quaternion driveRotation;
     private float currentSpeed = 0f;
 
     public bool CarefulModeActive { get; private set; }
@@ -50,6 +52,11 @@ public class PlayerCarController : MonoBehaviour
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        bodyCollider = GetComponent<BoxCollider>();
+        if (rb != null)
+        {
+            driveRotation = rb.rotation;
+        }
     }
 
     void FixedUpdate()
@@ -151,6 +158,8 @@ public class PlayerCarController : MonoBehaviour
 
     void TurnCar(float turnInput)
     {
+        driveRotation = rb.rotation;
+
         if (Mathf.Abs(currentSpeed) <= 0.1f)
         {
             return;
@@ -172,23 +181,62 @@ public class PlayerCarController : MonoBehaviour
             Mathf.Sign(currentSpeed);
 
         Quaternion turnRotation = Quaternion.Euler(0f, turnAmount, 0f);
-        rb.MoveRotation(rb.rotation * turnRotation);
+        Quaternion nextRotation = rb.rotation * turnRotation;
+        GetRoadCenterLimits(nextRotation, out float minCenterX, out float maxCenterX);
+
+        // Do not swing the nose or rear through the road edge while turning.
+        if (rb.position.x < minCenterX || rb.position.x > maxCenterX)
+        {
+            return;
+        }
+
+        driveRotation = nextRotation;
+        rb.MoveRotation(driveRotation);
     }
 
     void MoveCar()
     {
-        Vector3 movement = transform.forward * currentSpeed * Time.fixedDeltaTime;
-        Vector3 newPosition = rb.position + movement;
+        // Movement and steering must use the same physics pose for this step.
+        Vector3 driveVelocity = (driveRotation * Vector3.forward) * currentSpeed;
 
-        float allowedCenterX = roadHalfWidth - carHalfWidth - roadEdgeMargin;
-        allowedCenterX = Mathf.Max(0f, allowedCenterX);
+        GetRoadCenterLimits(driveRotation, out float minCenterX, out float maxCenterX);
 
-        newPosition.x = Mathf.Clamp(
-            newPosition.x,
-            -allowedCenterX,
-            allowedCenterX
+        // Limit sideways travel during the next physics step without teleporting the body.
+        float minSidewaysVelocity = (minCenterX - rb.position.x) / Time.fixedDeltaTime;
+        float maxSidewaysVelocity = (maxCenterX - rb.position.x) / Time.fixedDeltaTime;
+        driveVelocity.x = Mathf.Clamp(
+            driveVelocity.x,
+            minSidewaysVelocity,
+            maxSidewaysVelocity
         );
 
-        rb.MovePosition(newPosition);
+        // This arcade controller owns horizontal speed. Physics owns gravity and road contact.
+        rb.linearVelocity = new Vector3(driveVelocity.x, rb.linearVelocity.y, driveVelocity.z);
+    }
+
+    void GetRoadCenterLimits(Quaternion rotation, out float minCenterX, out float maxCenterX)
+    {
+        float halfWidth = carHalfWidth;
+        float centerOffsetX = 0f;
+
+        if (bodyCollider != null)
+        {
+            Vector3 scale = transform.lossyScale;
+            Vector3 halfSize = Vector3.Scale(bodyCollider.size, scale) * 0.5f;
+            Vector3 right = rotation * Vector3.right;
+            Vector3 up = rotation * Vector3.up;
+            Vector3 forward = rotation * Vector3.forward;
+
+            // The car's length contributes to its sideways reach as it turns.
+            halfWidth = Mathf.Max(halfWidth,
+                Mathf.Abs(right.x * halfSize.x) +
+                Mathf.Abs(up.x * halfSize.y) +
+                Mathf.Abs(forward.x * halfSize.z));
+            centerOffsetX = (rotation * Vector3.Scale(bodyCollider.center, scale)).x;
+        }
+
+        float allowedCenterX = Mathf.Max(0f, roadHalfWidth - roadEdgeMargin - halfWidth);
+        minCenterX = -allowedCenterX - centerOffsetX;
+        maxCenterX = allowedCenterX - centerOffsetX;
     }
 }
