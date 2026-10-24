@@ -20,6 +20,7 @@ public class PlayerCarController : MonoBehaviour
     public float lowSpeedTurnMultiplier = 0.65f;
 
     [Header("Road Limits")]
+    public bool useRoadLimits = true;
     public float roadHalfWidth = 6f;
     public float carHalfWidth = 1.4f;
     public float roadEdgeMargin = 0.25f;
@@ -30,6 +31,7 @@ public class PlayerCarController : MonoBehaviour
     private Rigidbody rb;
     private BoxCollider bodyCollider;
     private Quaternion driveRotation;
+    private readonly Collider[] turnObstacles = new Collider[32];
     private float currentSpeed = 0f;
 
     public bool CarefulModeActive { get; private set; }
@@ -182,10 +184,17 @@ public class PlayerCarController : MonoBehaviour
 
         Quaternion turnRotation = Quaternion.Euler(0f, turnAmount, 0f);
         Quaternion nextRotation = rb.rotation * turnRotation;
-        GetRoadCenterLimits(nextRotation, out float minCenterX, out float maxCenterX);
+        if (useRoadLimits)
+        {
+            GetRoadCenterLimits(nextRotation, out float minCenterX, out float maxCenterX);
 
-        // Do not swing the nose or rear through the road edge while turning.
-        if (rb.position.x < minCenterX || rb.position.x > maxCenterX)
+            // Do not swing the nose or rear through the road edge while turning.
+            if (rb.position.x < minCenterX || rb.position.x > maxCenterX)
+            {
+                return;
+            }
+        }
+        else if (Mathf.Abs(turnAmount) > 0.001f && RotationHitsObstacle(nextRotation))
         {
             return;
         }
@@ -199,19 +208,68 @@ public class PlayerCarController : MonoBehaviour
         // Movement and steering must use the same physics pose for this step.
         Vector3 driveVelocity = (driveRotation * Vector3.forward) * currentSpeed;
 
-        GetRoadCenterLimits(driveRotation, out float minCenterX, out float maxCenterX);
+        if (useRoadLimits)
+        {
+            GetRoadCenterLimits(driveRotation, out float minCenterX, out float maxCenterX);
 
-        // Limit sideways travel during the next physics step without teleporting the body.
-        float minSidewaysVelocity = (minCenterX - rb.position.x) / Time.fixedDeltaTime;
-        float maxSidewaysVelocity = (maxCenterX - rb.position.x) / Time.fixedDeltaTime;
-        driveVelocity.x = Mathf.Clamp(
-            driveVelocity.x,
-            minSidewaysVelocity,
-            maxSidewaysVelocity
-        );
+            // Limit sideways travel during the next physics step without teleporting the body.
+            float minSidewaysVelocity = (minCenterX - rb.position.x) / Time.fixedDeltaTime;
+            float maxSidewaysVelocity = (maxCenterX - rb.position.x) / Time.fixedDeltaTime;
+            driveVelocity.x = Mathf.Clamp(driveVelocity.x, minSidewaysVelocity, maxSidewaysVelocity);
+        }
 
         // This arcade controller owns horizontal speed. Physics owns gravity and road contact.
         rb.linearVelocity = new Vector3(driveVelocity.x, rb.linearVelocity.y, driveVelocity.z);
+    }
+
+    public void ResetToPose(Vector3 position, Quaternion rotation)
+    {
+        if (rb == null) rb = GetComponent<Rigidbody>();
+        if (rb == null) return;
+
+        currentSpeed = 0f;
+        CarefulModeActive = false;
+        driveRotation = rotation;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        rb.position = position;
+        rb.rotation = rotation;
+        // Reset the rendered pose immediately as well as the interpolated physics body.
+        transform.SetPositionAndRotation(position, rotation);
+    }
+
+    bool RotationHitsObstacle(Quaternion nextRotation)
+    {
+        if (bodyCollider == null) return false;
+
+        Vector3 scale = transform.lossyScale;
+        Vector3 size = Vector3.Scale(bodyCollider.size, scale);
+        Vector3 halfSize = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z)) * 0.5f;
+        Vector3 center = rb.position + nextRotation * Vector3.Scale(bodyCollider.center, scale);
+        int count = Physics.OverlapBoxNonAlloc(center, halfSize, turnObstacles,
+            nextRotation, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+        if (count == turnObstacles.Length) return true;
+
+        for (int i = 0; i < count; i++)
+        {
+            Collider obstacle = turnObstacles[i];
+            if (obstacle.attachedRigidbody == rb ||
+                Physics.GetIgnoreLayerCollision(gameObject.layer, obstacle.gameObject.layer) ||
+                Physics.GetIgnoreCollision(bodyCollider, obstacle)) continue;
+
+            if (!Physics.ComputePenetration(bodyCollider, rb.position, nextRotation,
+                obstacle, obstacle.transform.position, obstacle.transform.rotation,
+                out Vector3 direction, out float nextDepth)) continue;
+
+            // Ground contact must not prevent steering. Allow turns that reduce an existing overlap.
+            if (Mathf.Abs(direction.y) > 0.5f || nextDepth <= 0.005f) continue;
+            Physics.ComputePenetration(bodyCollider, rb.position, rb.rotation,
+                obstacle, obstacle.transform.position, obstacle.transform.rotation,
+                out _, out float currentDepth);
+            if (nextDepth > currentDepth + 0.001f) return true;
+        }
+
+        return false;
     }
 
     void GetRoadCenterLimits(Quaternion rotation, out float minCenterX, out float maxCenterX)

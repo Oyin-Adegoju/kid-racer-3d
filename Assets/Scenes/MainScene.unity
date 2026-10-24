@@ -742,11 +742,6 @@ MonoBehaviour:
   warningText: {fileID: 538714981}
   yellowSpeedKmh: 110
   speedingSpeedKmh: 170
-  slowSpeedKmh: 70
-  minimumMovingSpeedKmh: 5
-  slowWarningDelay: 2
-  slowExitGraceSeconds: 1
-  slowMessageHoldSeconds: 1.5
   startWarningDelay: 3
 --- !u!4 &654118807
 Transform:

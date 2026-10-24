@@ -12,6 +12,19 @@ public class ChaseCamera : MonoBehaviour
 
     private Vector3 positionVelocity;
 
+    public void SnapToTarget()
+    {
+        if (target == null) return;
+
+        positionVelocity = Vector3.zero;
+        transform.position = target.TransformPoint(offset);
+        Vector3 lookDirection = target.position + Vector3.up * lookHeight - transform.position;
+        if (lookDirection.sqrMagnitude > 0.001f)
+        {
+            transform.rotation = Quaternion.LookRotation(lookDirection, Vector3.up);
+        }
+    }
+
     void LateUpdate()
     {
         if (target == null)
