@@ -19,6 +19,12 @@ public class PlayerCarController : MonoBehaviour
     public float turnSpeed = 95f;
     public float lowSpeedTurnMultiplier = 0.65f;
 
+    [Header("Steering Feel")]
+    [Tooltip("Seconds for steering to build from straight to a full turn while A/D is held.")]
+    public float steerBuildUpTime = 0.25f;
+    [Tooltip("Seconds for steering to return to straight after A/D is released.")]
+    public float steerReleaseTime = 0.04f;
+
     [Header("Road Limits")]
     public bool useRoadLimits = true;
     public float roadHalfWidth = 6f;
@@ -33,6 +39,7 @@ public class PlayerCarController : MonoBehaviour
     private Quaternion driveRotation;
     private readonly Collider[] turnObstacles = new Collider[32];
     private float currentSpeed = 0f;
+    private float steerAmount = 0f;
 
     public bool CarefulModeActive { get; private set; }
 
@@ -68,7 +75,7 @@ public class PlayerCarController : MonoBehaviour
             return;
         }
 
-        float turnInput = GetTurnInput();
+        float turnInput = SmoothSteering(GetTurnInput());
 
         UpdateCarefulMode();
         UpdateSpeed();
@@ -158,6 +165,28 @@ public class PlayerCarController : MonoBehaviour
         return 0f;
     }
 
+    float SmoothSteering(float targetSteer)
+    {
+        // Build up slowly so taps give small corrections; let go quickly so the car stops turning on release.
+        bool buildingUp =
+            Mathf.Abs(targetSteer) > Mathf.Abs(steerAmount) &&
+            targetSteer * steerAmount >= 0f;
+
+        float changeTime = buildingUp ? steerBuildUpTime : steerReleaseTime;
+        float changeRate = 1f / Mathf.Max(0.001f, changeTime);
+
+        // When switching direction, straighten out first, then build up the other way.
+        float stepTarget = targetSteer * steerAmount < 0f ? 0f : targetSteer;
+
+        steerAmount = Mathf.MoveTowards(
+            steerAmount,
+            stepTarget,
+            changeRate * Time.fixedDeltaTime
+        );
+
+        return steerAmount;
+    }
+
     void TurnCar(float turnInput)
     {
         driveRotation = rb.rotation;
@@ -228,6 +257,7 @@ public class PlayerCarController : MonoBehaviour
         if (rb == null) return;
 
         currentSpeed = 0f;
+        steerAmount = 0f;
         CarefulModeActive = false;
         driveRotation = rotation;
         rb.linearVelocity = Vector3.zero;
