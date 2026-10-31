@@ -2755,7 +2755,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294965229
   m_fontColor: {r: 0.93, g: 0.97, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -2768,7 +2768,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -12428,6 +12428,14 @@ MonoBehaviour:
   positionSmoothTime: 0.08
   rotationSmoothSpeed: 14
   lookHeight: 1.4
+  avoidWalls: 1
+  cameraRadius: 0.4
+  wallPadding: 0.3
+  minDistance: 1.5
+  wallReturnSpeed: 15
+  wallLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!1 &366030869
 GameObject:
   m_ObjectHideFlags: 0
@@ -12585,7 +12593,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294965229
   m_fontColor: {r: 0.93, g: 0.97, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -12598,7 +12606,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -22129,7 +22137,7 @@ MonoBehaviour:
   speedText: {fileID: 1303816252}
   warningText: {fileID: 538714981}
   yellowSpeedKmh: 110
-  speedingSpeedKmh: 170
+  speedingSpeedKmh: 150
   startWarningDelay: 3
 --- !u!4 &654118807
 Transform:
@@ -39003,21 +39011,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e6ce565618492a14886e3bee0f56b367, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCarController
-  normalAcceleration: 8
+  normalAcceleration: 12
   carefulAcceleration: 4
   reverseAcceleration: 6
   braking: 35
   coastDeceleration: 8
-  maxForwardSpeed: 32
+  maxForwardSpeed: 48
   carefulForwardSpeed: 10
   maxReverseSpeed: 7
   turnSpeed: 170
   lowSpeedTurnMultiplier: 0.8
+  steerBuildUpTime: 0.25
+  steerReleaseTime: 0.04
   useRoadLimits: 0
   roadHalfWidth: 6
   carHalfWidth: 1.4
   roadEdgeMargin: 0.25
-  maxDisplayedKmh: 210
+  kmhPerUnitPerSecond: 3.6
 --- !u!54 &1169332094
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -40347,7 +40357,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294965229
   m_fontColor: {r: 0.93, g: 0.97, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -40360,7 +40370,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -42890,7 +42900,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4278235910
+    rgba: 4293318938
   m_fontColor: {r: 0.1, g: 0.85, b: 0.9, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -65437,7 +65447,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294965229
   m_fontColor: {r: 0.93, g: 0.97, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -65450,7 +65460,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2

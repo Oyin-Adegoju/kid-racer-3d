@@ -32,7 +32,8 @@ public class PlayerCarController : MonoBehaviour
     public float roadEdgeMargin = 0.25f;
 
     [Header("Display Speed")]
-    public float maxDisplayedKmh = 210f;
+    [Tooltip("Turns the car's real speed (units per second) into km/h. 3.6 treats one unit as one metre.")]
+    public float kmhPerUnitPerSecond = 3.6f;
 
     private Rigidbody rb;
     private BoxCollider bodyCollider;
@@ -52,9 +53,8 @@ public class PlayerCarController : MonoBehaviour
     {
         get
         {
-            float safeMaxSpeed = Mathf.Max(0.01f, maxForwardSpeed);
-            float speedPercent = Mathf.Abs(currentSpeed) / safeMaxSpeed;
-            return speedPercent * maxDisplayedKmh;
+            // Show the real speed, so a faster car shows a higher number.
+            return Mathf.Abs(currentSpeed) * kmhPerUnitPerSecond;
         }
     }
 

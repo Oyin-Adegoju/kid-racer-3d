@@ -23,12 +23,23 @@ public class ChaseCamera : MonoBehaviour
     public float wallReturnSpeed = 15f;
     public LayerMask wallLayers = ~0;
 
+    [Header("Speed Feel")]
+    [Tooltip("Widen the view as the car speeds up, so high speed feels faster.")]
+    public bool widenViewWithSpeed = true;
+    public float normalFieldOfView = 60f;
+    public float fastFieldOfView = 75f;
+    [Tooltip("Part of top speed (0 to 1) where the view starts to widen.")]
+    public float widenStartsAt = 0.4f;
+    public float fieldOfViewChangeSpeed = 3f;
+
     private Vector3 positionVelocity;
     private Vector3 followPosition;
     private bool hasFollowPosition;
     private float currentDistance = float.MaxValue;
     private Rigidbody targetBody;
     private readonly RaycastHit[] wallHits = new RaycastHit[16];
+    private Camera viewCamera;
+    private PlayerCarController targetCar;
 
     public void SnapToTarget()
     {
@@ -39,6 +50,8 @@ public class ChaseCamera : MonoBehaviour
         hasFollowPosition = true;
         currentDistance = float.MaxValue;
         PlaceCamera();
+        if (viewCamera == null) viewCamera = GetComponent<Camera>();
+        if (viewCamera != null && widenViewWithSpeed) viewCamera.fieldOfView = normalFieldOfView;
         Vector3 lookDirection = target.position + Vector3.up * lookHeight - transform.position;
         if (lookDirection.sqrMagnitude > 0.001f)
         {
@@ -70,6 +83,7 @@ public class ChaseCamera : MonoBehaviour
         );
 
         PlaceCamera();
+        UpdateFieldOfView();
 
         Vector3 lookTarget = target.position + Vector3.up * lookHeight;
         Vector3 lookDirection = lookTarget - transform.position;
@@ -87,6 +101,25 @@ public class ChaseCamera : MonoBehaviour
                 rotationSmoothSpeed * Time.deltaTime
             );
         }
+    }
+
+    void UpdateFieldOfView()
+    {
+        if (!widenViewWithSpeed) return;
+        if (viewCamera == null) viewCamera = GetComponent<Camera>();
+        if (targetCar == null) targetCar = target.GetComponentInParent<PlayerCarController>();
+        if (viewCamera == null || targetCar == null) return;
+
+        // Only forward speed widens the view; reversing keeps the normal view.
+        float speedFraction = Mathf.Max(0f, targetCar.CurrentSpeed) / Mathf.Max(0.01f, targetCar.maxForwardSpeed);
+        float widen = Mathf.InverseLerp(widenStartsAt, 1f, speedFraction);
+        float targetFieldOfView = Mathf.Lerp(normalFieldOfView, fastFieldOfView, widen);
+
+        viewCamera.fieldOfView = Mathf.Lerp(
+            viewCamera.fieldOfView,
+            targetFieldOfView,
+            fieldOfViewChangeSpeed * Time.deltaTime
+        );
     }
 
     void PlaceCamera()
