@@ -167,6 +167,9 @@ public class ChaseCamera : MonoBehaviour
             if (targetBody != null && hit.collider.attachedRigidbody == targetBody) continue;
             if (hit.transform.IsChildOf(target)) continue;
 
+            // Only buildings and walls move the camera; ignore moving things like traffic cars.
+            if (hit.collider.attachedRigidbody != null) continue;
+
             clearDistance = Mathf.Min(clearDistance, hit.distance - wallPadding);
         }
 
