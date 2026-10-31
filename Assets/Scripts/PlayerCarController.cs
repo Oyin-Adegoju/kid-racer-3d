@@ -25,6 +25,12 @@ public class PlayerCarController : MonoBehaviour
     [Tooltip("Seconds for steering to return to straight after A/D is released.")]
     public float steerReleaseTime = 0.04f;
 
+    [Header("Crashes")]
+    [Tooltip("How straight the car must hit a wall (0 to 1) to stop dead. 0.7 is about 45 degrees.")]
+    public float headOnHitAmount = 0.7f;
+    [Tooltip("How far a wall may push the car away in one physics step while it turns. Bigger turns are blocked.")]
+    public float maxWallPushPerStep = 0.35f;
+
     [Header("Road Limits")]
     public bool useRoadLimits = true;
     public float roadHalfWidth = 6f;
@@ -41,6 +47,7 @@ public class PlayerCarController : MonoBehaviour
     private readonly Collider[] turnObstacles = new Collider[32];
     private float currentSpeed = 0f;
     private float steerAmount = 0f;
+    private Vector3 turnPush = Vector3.zero;
 
     public bool CarefulModeActive { get; private set; }
 
@@ -190,6 +197,7 @@ public class PlayerCarController : MonoBehaviour
     void TurnCar(float turnInput)
     {
         driveRotation = rb.rotation;
+        turnPush = Vector3.zero;
 
         if (Mathf.Abs(currentSpeed) <= 0.1f)
         {
@@ -223,9 +231,15 @@ public class PlayerCarController : MonoBehaviour
                 return;
             }
         }
-        else if (Mathf.Abs(turnAmount) > 0.001f && RotationHitsObstacle(nextRotation))
+        else if (Mathf.Abs(turnAmount) > 0.001f)
         {
-            return;
+            // Near a wall, let the wall push the car away while it turns instead of blocking the turn.
+            if (!TryGetTurnPush(nextRotation, out Vector3 push))
+            {
+                return;
+            }
+
+            turnPush = push;
         }
 
         driveRotation = nextRotation;
@@ -247,8 +261,59 @@ public class PlayerCarController : MonoBehaviour
             driveVelocity.x = Mathf.Clamp(driveVelocity.x, minSidewaysVelocity, maxSidewaysVelocity);
         }
 
+        // Slide away from a wall the car is turning against, during this physics step only.
+        driveVelocity += turnPush / Time.fixedDeltaTime;
+        turnPush = Vector3.zero;
+
         // This arcade controller owns horizontal speed. Physics owns gravity and road contact.
         rb.linearVelocity = new Vector3(driveVelocity.x, rb.linearVelocity.y, driveVelocity.z);
+    }
+
+    void OnCollisionEnter(Collision collision)
+    {
+        HandleWallHit(collision, true);
+    }
+
+    void OnCollisionStay(Collision collision)
+    {
+        HandleWallHit(collision, false);
+    }
+
+    void HandleWallHit(Collision collision, bool firstContact)
+    {
+        if (rb == null || Mathf.Abs(currentSpeed) < 0.1f) return;
+
+        // Direction the car is actually travelling: forward, or backward when reversing.
+        Vector3 moveDirection = (rb.rotation * Vector3.forward) * Mathf.Sign(currentSpeed);
+        float strongestHit = 0f;
+
+        for (int i = 0; i < collision.contactCount; i++)
+        {
+            Vector3 normal = collision.GetContact(i).normal;
+
+            // Ignore the road; only walls, buildings and other cars count.
+            if (Mathf.Abs(normal.y) > 0.5f) continue;
+
+            normal.y = 0f;
+            normal.Normalize();
+
+            // 1 = driving straight into it, 0 = sliding along it.
+            float hit = -Vector3.Dot(moveDirection, normal);
+            strongestHit = Mathf.Max(strongestHit, hit);
+        }
+
+        if (strongestHit <= 0f) return;
+
+        if (strongestHit >= headOnHitAmount)
+        {
+            // A straight hit stops the car, so reversing starts straight away.
+            currentSpeed = 0f;
+        }
+        else if (firstContact)
+        {
+            // A glancing scrape only costs some speed, once.
+            currentSpeed *= 1f - strongestHit;
+        }
     }
 
     public void ResetToPose(Vector3 position, Quaternion rotation)
@@ -268,9 +333,10 @@ public class PlayerCarController : MonoBehaviour
         transform.SetPositionAndRotation(position, rotation);
     }
 
-    bool RotationHitsObstacle(Quaternion nextRotation)
+    bool TryGetTurnPush(Quaternion nextRotation, out Vector3 push)
     {
-        if (bodyCollider == null) return false;
+        push = Vector3.zero;
+        if (bodyCollider == null) return true;
 
         Vector3 scale = transform.lossyScale;
         Vector3 size = Vector3.Scale(bodyCollider.size, scale);
@@ -278,7 +344,9 @@ public class PlayerCarController : MonoBehaviour
         Vector3 center = rb.position + nextRotation * Vector3.Scale(bodyCollider.center, scale);
         int count = Physics.OverlapBoxNonAlloc(center, halfSize, turnObstacles,
             nextRotation, Physics.AllLayers, QueryTriggerInteraction.Ignore);
-        if (count == turnObstacles.Length) return true;
+        if (count == turnObstacles.Length) return false;
+
+        Vector3 firstPushDirection = Vector3.zero;
 
         for (int i = 0; i < count; i++)
         {
@@ -296,10 +364,20 @@ public class PlayerCarController : MonoBehaviour
             Physics.ComputePenetration(bodyCollider, rb.position, rb.rotation,
                 obstacle, obstacle.transform.position, obstacle.transform.rotation,
                 out _, out float currentDepth);
-            if (nextDepth > currentDepth + 0.001f) return true;
+            if (nextDepth <= currentDepth + 0.001f) continue;
+
+            Vector3 flatDirection = new Vector3(direction.x, 0f, direction.z);
+            if (flatDirection.sqrMagnitude < 0.0001f) return false;
+            flatDirection.Normalize();
+
+            // Walls on opposite sides cannot both push the car away, so block the turn.
+            if (firstPushDirection == Vector3.zero) firstPushDirection = flatDirection;
+            else if (Vector3.Dot(firstPushDirection, flatDirection) < 0f) return false;
+
+            push += flatDirection * nextDepth;
         }
 
-        return false;
+        return push.magnitude <= maxWallPushPerStep;
     }
 
     void GetRoadCenterLimits(Quaternion rotation, out float minCenterX, out float maxCenterX)
